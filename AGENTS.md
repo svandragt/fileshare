@@ -59,6 +59,7 @@ Use the socket configured for your PHP-FPM pool. This example uses PHP 8.3.
 server {
     listen 443 ssl;
     root /path/to/fileshare/src;
+    index index.php;
     client_max_body_size 50M;  # must match MAX_UPLOAD_BYTES in index.php
 
     add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
@@ -67,10 +68,14 @@ server {
         try_files $uri $uri/ /index.php$is_args$args;
     }
 
-    location ~ \.php$ {
+    location = /index.php {
         fastcgi_pass unix:/run/php/php8.3-fpm.sock;
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+    }
+
+    location ~ \.php$ {
+        rewrite ^ /index.php last;
     }
 }
 ```
