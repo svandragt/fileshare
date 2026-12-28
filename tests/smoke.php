@@ -26,6 +26,16 @@ $root   = dirname(__DIR__);
 $tmp    = sys_get_temp_dir() . '/fileshare-smoke-' . getmypid();
 $secret = 'test-secret-' . bin2hex(random_bytes(8));
 
+require_once $root . '/src/helpers.php';
+
+$uploads = $tmp . '/uploads';
+echo "upload directory boundary\n";
+check('the upload root is accepted', true, isWithinUploadRoot($uploads, $uploads));
+check('a descendant is accepted', true, isWithinUploadRoot($uploads, $uploads . '/nested/report.txt'));
+check('a sibling is rejected', false, isWithinUploadRoot($uploads, $uploads . '-archive/report.txt'));
+check('an unresolved upload root is rejected', false, isWithinUploadRoot(false, $uploads . '/report.txt'));
+check('an unresolved path is rejected', false, isWithinUploadRoot($uploads, false));
+
 register_shutdown_function(static function () use ($tmp) {
     exec('rm -rf ' . escapeshellarg($tmp));
 });
@@ -87,13 +97,15 @@ function get(string $url, array $headers = []): array
 }
 
 /** Multipart POST of a single in-memory file. @return array{0:int,1:string} */
-function postFile(string $url, string $filename, string $contents, array $headers = []): array
+function postFile(string $url, string $filename, string $contents, array $headers = [], string $folder = ''): array
 {
     $boundary = '----smoke' . bin2hex(random_bytes(8));
     $body     = "--$boundary\r\n"
         . "Content-Disposition: form-data; name=\"file\"; filename=\"$filename\"\r\n"
         . "Content-Type: application/octet-stream\r\n\r\n"
-        . $contents . "\r\n--$boundary--\r\n";
+        . $contents . "\r\n--$boundary\r\n"
+        . "Content-Disposition: form-data; name=\"folder\"\r\n\r\n"
+        . $folder . "\r\n--$boundary--\r\n";
 
     return request($url, [
         'method'  => 'POST',
@@ -219,6 +231,12 @@ check('over post_max_size is not reported as a missing file', false, str_contain
 [$code, $body] = postFile("$clamped/api/upload", 'ok.bin', str_repeat('x', 1_000), $auth);
 check('a file under the limit still uploads', 200, $code);
 check('upload lands on disk', true, file_exists($tmp . '/uploads/ok.bin'));
+
+[$code, $body] = postFile("$clamped/api/upload", 'report.txt', 'nested contents', $auth, 'reports/weekly');
+check('upload creates nested directories', 200, $code);
+check('nested file is recorded', 'reports/weekly/report.txt', json_decode($body, true)['path'] ?? null);
+[$code, $body] = get("$clamped/download/reports/weekly/report.txt");
+check('nested file downloads', [200, 'nested contents'], [$code, $body]);
 
 check('missing file is still reported as such', true, str_contains(
     postFile("$clamped/api/upload", '', '', $auth)[1],

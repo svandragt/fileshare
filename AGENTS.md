@@ -47,7 +47,7 @@ data/
 | `POST /expiry/{path}` | Set expiry |
 | `GET /cron` | Delete expired files (403 without valid secret) |
 
-**Path safety** — all upload/download/delete operations verify `realpath()` stays within `realpath(UPLOADS_DIR)`.
+**Path safety** — uploads use resolved directories within the upload root. Serving, deleting and expiring files checks the resolved path against the upload directory boundary.
 
 **Metadata** — `data/files.json` is a JSON array. Read with `loadMeta()`, write with `saveMeta()`. `findIndex()` looks up an entry by `path`.
 

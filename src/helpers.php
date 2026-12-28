@@ -60,6 +60,50 @@ function findIndex(array $meta, string $path): int|false
 
 // --- Path helpers ---
 
+function isWithinUploadRoot(string|false $root, string|false $path): bool
+{
+    return $root !== false && $path !== false
+        && ($path === $root || str_starts_with($path, rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR));
+}
+
+function resolveUploadDirectory(string $folder): string|false
+{
+    $root = realpath(UPLOADS_DIR);
+    if ($root === false || !is_dir($root)) {
+        return false;
+    }
+
+    $directory = $root;
+    foreach (explode('/', $folder) as $segment) {
+        if ($segment === '' || $segment === '.') {
+            continue;
+        }
+
+        $candidate = $directory . DIRECTORY_SEPARATOR . $segment;
+        $resolved = realpath($candidate);
+        if ($resolved === false && !is_link($candidate)) {
+            if (!mkdir($candidate, 0755) && !is_dir($candidate)) {
+                throw new \RuntimeException(sprintf('Directory "%s" was not created', $candidate));
+            }
+            $resolved = realpath($candidate);
+        }
+
+        if (!isWithinUploadRoot($root, $resolved) || !is_dir($resolved)) {
+            return false;
+        }
+        $directory = $resolved;
+    }
+
+    return $directory;
+}
+
+function resolveUploadedFile(string $path): string|false
+{
+    $root = realpath(UPLOADS_DIR);
+    $file = realpath(UPLOADS_DIR . '/' . $path);
+    return isWithinUploadRoot($root, $file) && is_file($file) ? $file : false;
+}
+
 function sanitizeFolder(string $folder): string
 {
     $folder = str_replace('\\', '/', $folder);
