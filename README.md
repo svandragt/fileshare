@@ -17,7 +17,7 @@ A self-hosted file sharing app in plain PHP. No framework, no Composer, no datab
 
 ## Requirements
 
-- PHP 8.2+ with the `fileinfo` extension
+- PHP 8.3 or later with the `fileinfo` extension
 - Nginx (or Apache) — see configuration below
 
 ## Installation
@@ -50,6 +50,10 @@ chown www-data: uploads data   # replace www-data with your PHP-FPM user if diff
 ```
 
 ## Development server
+
+Devbox and GitHub Actions both select PHP 8.3. The Devbox lockfile records the exact patch release used locally.
+
+On an Intel Mac, use a local PHP installation that meets the requirements above. The PHP release locked in Devbox has no Intel Mac build.
 
 ```bash
 make serve
@@ -108,6 +112,8 @@ data/
 
 ## Nginx configuration
 
+Use the socket configured for your PHP-FPM pool. This example uses PHP 8.3.
+
 ```nginx
 server {
     listen 443 ssl;
@@ -124,7 +130,7 @@ server {
     }
 
     location ~ \.php$ {
-        fastcgi_pass unix:/run/php/php8.2-fpm.sock;
+        fastcgi_pass unix:/run/php/php8.3-fpm.sock;
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
     }
