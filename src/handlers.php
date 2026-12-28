@@ -67,17 +67,8 @@ function saveUploadedFile(string $folderInput, string $originalFilename, string 
     $folder   = sanitizeFolder($folderInput);
     $filename = basename($originalFilename);
 
-    $targetDir = UPLOADS_DIR . ($folder !== '' ? '/' . $folder : '');
-
-    if (!is_dir($targetDir)) {
-        if (!mkdir($targetDir, 0755, true) && !is_dir($targetDir)) {
-            throw new \RuntimeException(sprintf('Directory "%s" was not created', $targetDir));
-        }
-    }
-
-    $uploadsReal   = realpath(UPLOADS_DIR);
-    $targetDirReal = realpath($targetDir);
-    if ($targetDirReal === false || !str_starts_with($targetDirReal, $uploadsReal)) {
+    $targetDir = resolveUploadDirectory($folder);
+    if ($targetDir === false) {
         return ['ok' => false, 'error' => 'Invalid folder path.'];
     }
 
@@ -218,10 +209,8 @@ function resolveServableFile(string $filePath): string
         die('This file is private.');
     }
 
-    $uploadsReal = realpath(UPLOADS_DIR);
-    $fullPath    = realpath(UPLOADS_DIR . '/' . $filePath);
-
-    if ($fullPath === false || !str_starts_with($fullPath, $uploadsReal) || !is_file($fullPath)) {
+    $fullPath = resolveUploadedFile($filePath);
+    if ($fullPath === false) {
         http_response_code(404);
         die('File not found.');
     }
@@ -291,9 +280,8 @@ function handleDelete(string $filePath): void
     $meta     = loadMeta();
     $idx      = requireEntry($meta, $filePath);
 
-    $uploadsReal = realpath(UPLOADS_DIR);
-    $fullPath    = realpath(UPLOADS_DIR . '/' . $filePath);
-    if ($fullPath !== false && str_starts_with($fullPath, $uploadsReal) && is_file($fullPath)) {
+    $fullPath = resolveUploadedFile($filePath);
+    if ($fullPath !== false) {
         unlink($fullPath);
     }
     array_splice($meta, $idx, 1);
@@ -354,9 +342,8 @@ function handleCron(): void
 
     foreach ($meta as $entry) {
         if ($entry['expires'] !== null && $entry['expires'] < $now) {
-            $uploadsReal = realpath(UPLOADS_DIR);
-            $fullPath    = realpath(UPLOADS_DIR . '/' . $entry['path']);
-            if ($fullPath !== false && str_starts_with($fullPath, $uploadsReal) && is_file($fullPath)) {
+            $fullPath = resolveUploadedFile($entry['path']);
+            if ($fullPath !== false) {
                 unlink($fullPath);
             }
             $removed++;
